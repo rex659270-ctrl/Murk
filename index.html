@@ -233,7 +233,8 @@ var L=function(k,v){try{if(v===undefined)return localStorage.getItem(k);localSto
 function mcGet(){var v=L('mc'),h={};try{h=JSON.parse(L('mh')||'{}')}catch(e){}return{coins:v===null?50:+v,h:h}}
 function mcSet(c,h){L('mc',String(c));L('mh',JSON.stringify(h))}
 function mcView(h){var o=JSON.parse(JSON.stringify(h));o.anHoy=h.ad===new Date().toDateString()?(h.an||0):0;return o}
-window.fetch=function(u,o){if(window.API_URL&&String(u).indexOf('/api/')===0)return _rf(String(window.API_URL).replace(/\/+$/,'')+u,o);var b=o&&o.body?JSON.parse(o.body):{},r;
+window.fetch=function(u,o){if(window.API_URL&&String(u).indexOf('/api/')===0)return _rf(String(window.API_URL).replace(/\/+$/,'')+u,o);if(String(u).indexOf('/api/')!==0)return _rf(u,o);
+var b=o&&o.body?JSON.parse(o.body):{},r;
 if(u==='/api/info')r={video:'',demo:true,creador:'REX'};
 else if(u==='/api/login')r={token:'demo',nombre:'Usuario',visto:vis,puntos:pts};
 else if(u==='/api/yo')r={nombre:'Usuario',visto:vis,puntos:pts};
