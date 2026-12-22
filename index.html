@@ -287,8 +287,15 @@ function blip(ch){if(muted||!ac||ch===' ')return;try{var o=ac.createOscillator()
 /* SESION */
 var S={token:'',nombre:'',puntos:0,coins:0,first:true,guest:false,creador:'REX'};
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
-function api(u,b){var o={headers:{'content-type':'application/json'}};if(S.token)o.headers.authorization='Bearer '+S.token;if(b){o.method='POST';o.body=JSON.stringify(b)}
-return fetch(u,o).then(function(r){return r.json()}).then(function(j){if(j&&j.nologin){S.token='';ls('mt','');S.ok=false;showLogin()}return j})}
+function api(u,b,reint){var o={headers:{'content-type':'application/json'},cache:'no-store'};if(S.token)o.headers.authorization='Bearer '+S.token;if(b){o.method='POST';o.body=JSON.stringify(b)}
+var t;if(window.AbortController){var c=new AbortController();o.signal=c.signal;t=setTimeout(function(){c.abort()},20000)}
+return fetch(u,o).then(function(r){return r.json()}).then(function(j){clearTimeout(t);if(!j||!j.nologin||u==='/api/login')return j;
+var salir=function(){S.token='';ls('mt','');S.ok=false;showLogin();return j};
+if(reint)return salir();
+return renovar().then(function(ok){return ok?api(u,b,true):salir()},salir)},function(e){clearTimeout(t);throw e})}
+var renov=null;
+function renovar(){if(renov)return renov;renov=cargarFb().then(function(fb){var u=fb.auth().currentUser;if(!u)return false;return u.getIdToken(true).then(function(tk){return api('/api/login',{credential:tk,proveedor:'firebase'})}).then(function(j){if(!j||!j.token)return false;S.token=j.token;ls('mt',j.token);return true})});
+var fin=function(){renov=null};renov.then(fin,fin);return renov}
 function post(u,b){return api(u,b)}
 function listo(j){S.token=j.token||S.token;S.nombre=j.nombre||'';S.puntos=j.puntos||0;S.first=!j.visto;ls('mt',S.token);$('gbtn').innerHTML='';S.ok=true;if(typeof cargarPerfil==='function')cargarPerfil();if(typeof cargarCoins==='function')cargarCoins()}
 /* INSIGNIA DE SESIÓN: GOOGLE O GITHUB */
@@ -306,25 +313,28 @@ var fbP=null;
 function cargarFb(){if(fbP)return fbP;function ld(u){return new Promise(function(a,b){var t=document.createElement('script');t.src=u;t.onload=a;t.onerror=b;document.head.appendChild(t)})}
 fbP=ld('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js').then(function(){return ld('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js')}).then(function(){firebase.initializeApp(FIREBASE_CONFIG);return firebase});return fbP}
 function lockLb(v){document.querySelectorAll('#ov .lb').forEach(function(b){b.disabled=v;b.classList.toggle('ld',v)})}
-function entrarCon(prov){lockLb(true);
+function navInterno(){return /FBAN|FBAV|Instagram|WhatsApp|TikTok|musical_ly|Line\/|; wv\)/i.test(navigator.userAgent)}
+function avisoNav(){$('ovt').textContent='Este navegador no deja iniciar sesión. Abrí la página en Chrome o Safari.';
+if(/Android/i.test(navigator.userAgent)&&!document.getElementById('abrirch')){var a=document.createElement('a');a.id='abrirch';a.textContent='🌐 Abrir en Chrome';a.style.cssText='display:block;margin-top:10px;color:#ffd25a';a.href='intent://'+location.host+location.pathname+location.search+'#Intent;scheme=https;package=com.android.chrome;end';$('gbtn').appendChild(a)}}
+function entrarCon(prov){if(navInterno()){avisoNav();return}lockLb(true);
 if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
 $('ovt').textContent='Conectando…';
 if(!FIREBASE_CONFIG){login('demo');return}
 cargarFb().then(function(fb){var p=prov==='google'?new fb.auth.GoogleAuthProvider():new fb.auth.GithubAuthProvider();return fb.auth().signInWithPopup(p)})
 .then(function(r){return r.user.getIdToken().then(function(t){return api('/api/login',{credential:t,proveedor:prov}).then(function(j){if(r.user.displayName)j.nombre=r.user.displayName;if(j.token){listo(j);dentro()}else{lockLb(false);$('ovt').textContent=j.error||'No pude iniciar sesión.'}})})})
-.catch(function(e){lockLb(false);var c=e&&e.code||'',m={'auth/operation-not-allowed':'Ese método todavía no está activado.','auth/popup-closed-by-user':'Cerraste la ventana. Probá de nuevo.','auth/cancelled-popup-request':'Probá de nuevo.','auth/popup-blocked':'Tu navegador bloqueó la ventana emergente. Permitila y probá de nuevo.','auth/unauthorized-domain':'Este dominio no está autorizado en Firebase.','auth/account-exists-with-different-credential':'Ya tenés una cuenta con ese mail usando otro método. Probá con el otro.'};$('ovt').textContent=m[c]||('No se pudo iniciar sesión'+(c?' ('+c+')':'')+'.')})}
+.catch(function(e){lockLb(false);var c=e&&e.code||'';if(c==='auth/web-storage-unsupported'){avisoNav();return}var m={'auth/network-request-failed':'Sin conexión. Revisá tu internet.','auth/operation-not-allowed':'Ese método todavía no está activado.','auth/popup-closed-by-user':'Cerraste la ventana. Probá de nuevo.','auth/cancelled-popup-request':'Probá de nuevo.','auth/popup-blocked':'Tu navegador bloqueó la ventana emergente. Permitila y probá de nuevo.','auth/unauthorized-domain':'Este dominio no está autorizado en Firebase.','auth/account-exists-with-different-credential':'Ya tenés una cuenta con ese mail usando otro método. Probá con el otro.'};$('ovt').textContent=m[c]||(!c?'El servidor no responde. Probá en un ratito.':'No se pudo iniciar sesión'+(c?' ('+c+')':'')+'.')})}
 function showLogin(){document.body.classList.add('lock');$('ov').style.display='flex';$('go').style.display='none';$('ovt').textContent='Iniciá sesión para entrar.';
 var g=$('gbtn');if(g.children.length)return;
 var GSVG='<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
 HSVG='<svg viewBox="0 0 16 16" fill="#fff"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>';
 [['google','g',GSVG,'Continuar con Google'],['github','h',HSVG,'Continuar con GitHub']].forEach(function(x){var b=document.createElement('button');b.className='lb '+x[1];b.innerHTML=x[2]+'<span>'+x[3]+'</span>';b.onclick=function(){entrarCon(x[0])};g.appendChild(b)})}
 $('gate').onclick=function(){if(S.ok)dentro();else showLogin()};
-function arrancar(){var fin=function(m){showLogin();if(m)$('ovt').textContent=m};
-fetch('/api/info').then(function(r){return r.json()}).then(function(i){S.creador=i.creador||'REX';if(i.canal&&!CANAL_URL)CANAL_URL=i.canal;if(i.comunidad&&!COMUNIDAD_URL)COMUNIDAD_URL=i.comunidad;
+function arrancar(){var fin=function(m){lockLb(false);showLogin();if(m)$('ovt').textContent=m;else if(navInterno())avisoNav()};
+fetch('/api/info').then(function(r){return r.json()}).then(function(i){S.creador=i.creador||'REX';if(i.canal&&!CANAL_URL)CANAL_URL=i.canal;if(i.comunidad&&!COMUNIDAD_URL)COMUNIDAD_URL=i.comunidad}).catch(function(){});
 if(!FIREBASE_CONFIG){fin();return}
 cargarFb().then(function(fb){var hecho=false;fb.auth().onAuthStateChanged(function(u){if(hecho)return;hecho=true;
 if(!u){S.token='';ls('mt','');fin();return}
-u.getIdToken().then(function(t){return api('/api/login',{credential:t,proveedor:'firebase'})}).then(function(j){if(u.displayName)j.nombre=u.displayName;if(j&&j.token){listo(j);dentro()}else fin()}).catch(function(){fin('No pude verificar tu sesión. Iniciá de nuevo.')})})}).catch(function(){fin('No pude conectar con el inicio de sesión. Revisá tu conexión.')})}).catch(function(){fin()})}
+u.getIdToken().then(function(t){return api('/api/login',{credential:t,proveedor:'firebase'})}).then(function(j){if(j&&j.token){if(u.displayName)j.nombre=u.displayName;listo(j);dentro()}else fin(j&&j.error)}).catch(function(){fin('El servidor no responde. Probá de nuevo en un ratito.')})})}).catch(function(){fbP=null;fin('No pude conectar con el inicio de sesión. Revisá tu conexión.')})}
 /* SONIDO: un blip por cada letra */
 var ac=null,muted=false;
 ['click','touchend','keydown'].forEach(function(ev){document.addEventListener(ev,function(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}},true)});
@@ -575,16 +585,20 @@ A.forEach(function(a,k){h+=F(132,30,0,0,'rotateY('+a+'deg) translateZ(66px)',st(
 h+=F(132,132,-51,0,'rotateX(90deg) translateZ(15px)','linear-gradient(90deg,transparent 40%,'+R+' 40% 60%,transparent 60%),linear-gradient(0deg,transparent 40%,'+R+' 40% 60%,transparent 60%),#b03347');
 h+='<b class="lp" style="left:20px;transform:rotateZ(-25deg)"></b><b class="lp" style="left:68px;transform:rotateZ(25deg)"></b><b class="kn"></b></div></div>';d.innerHTML=h;return d}
 /* regalos recibidos */
-function buscarRegalos(){api('/api/regalos').then(function(r){if(r&&r.regalos&&r.regalos.length){GQ=r.regalos.slice();sigRegalo()}}).catch(function(){})}
+var GD={};/* regalos que dejó para después */
+function buscarRegalos(){if(!S.ok||document.hidden||$('gf').style.display==='flex')return;api('/api/regalos').then(function(r){if($('gf').style.display==='flex'||!r||!r.regalos)return;var a=r.regalos.filter(function(x){return!GD[x.id]||(GD[x.id]==='sin'&&S.vinc===true)});if(a.length){GQ=a;sigRegalo()}}).catch(function(){})}
+setInterval(buscarRegalos,3000);window.addEventListener('focus',buscarRegalos);window.addEventListener('online',buscarRegalos);document.addEventListener('visibilitychange',buscarRegalos);
+function refrescar(){cargarPerfil();cargarCoins();setTimeout(function(){if(tiendaOn())pintarTienda()},1500)}
 function sigRegalo(){var g=GQ.shift(),f=$('gf');if(!g){f.style.display='none';return}f.style.display='flex';f.innerHTML='';
 var bx=caja3d();var t=el('div','','Regalo de Rex');t.id='gt';var m=el('div','',g.mensaje||'');m.id='gm';var h=el('div','msg','Tocá la caja'),rs=el('div','','');rs.id='gr';
 [bx,t,m,h,rs].forEach(function(x){f.appendChild(x)});var ab=false;
-bx.onclick=function(){if(ab)return;ab=true;bx.classList.add('op');h.textContent='Abriendo…';api('/api/regalos/abrir',{id:g.id}).then(function(r){if(!r||!r.ok){ab=false;bx.classList.remove('op');h.textContent=(r&&r.error)||'No pude abrirlo.';return}
+bx.onclick=function(){if(ab)return;ab=true;bx.classList.add('op');h.textContent='Abriendo…';api('/api/regalos/abrir',{id:g.id}).then(function(r){if(!r||!r.ok){ab=false;bx.classList.remove('op');h.textContent=(r&&r.error)||'No pude abrirlo.';if(!rs.firstChild){var des=el('button','s','Después');des.onclick=function(){GD[g.id]=S.vinc===true?'no':'sin';if(GD[g.id]==='no')setTimeout(function(){delete GD[g.id]},30000);sigRegalo()};rs.style.display='block';rs.appendChild(des)}return}
+rs.innerHTML='';refrescar();if(g.item==='menuia')despertarMenu();
 setTimeout(function(){bx.style.display=t.style.display=m.style.display=h.style.display='none';rs.style.display='block'},1100);
 var co=g.tipo==='murcoins',it=POOL.filter(function(x){return x.id===g.item})[0]||{ic:'🎟️',nom:'Pase'};
 rs.appendChild(el('div','ri',co?'🪙':it.ic));
 if(co)rs.appendChild(el('div','rn','Murcoins recibidos: '+g.cantidad));else{rs.appendChild(el('div','rn',it.nom));rs.appendChild(el('div','msg',g.infinito?'♾️ Para siempre':g.dias+(g.dias===1?' día':' días')))}
 if(r.coins!==undefined)setCoins(r.coins);particulas('🎉',5,{x:innerWidth/2,y:innerHeight/2});
-var ok=el('button','','Genial');ok.onclick=sigRegalo;rs.appendChild(ok)}).catch(function(){ab=false;h.textContent='No pude conectar. Probá de nuevo.'})}}
+var ok=el('button','','Genial');var listoR=false,cerrarR=function(){if(listoR)return;listoR=true;sigRegalo();if(!GQ.length)buscarRegalos()};ok.onclick=cerrarR;rs.appendChild(ok);setTimeout(cerrarR,7000)}).catch(function(){ab=false;h.textContent='No pude conectar. Probá de nuevo.'})};setTimeout(function(){if(bx.isConnected&&!ab)bx.onclick()},1500)}
 </script>
 </body></html>
