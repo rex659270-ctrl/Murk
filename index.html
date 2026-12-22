@@ -433,14 +433,14 @@ function wa(t){window.open('https://wa.me/'+OWNER+'?text='+encodeURIComponent(t)
 ['!','.','#','/','$','+','-','*','?','&'].forEach(function(c){var b=el('button','s',c);b.dataset.p=c;b.onclick=function(){PF.pre=c;$('pin').value='';pintarPerfil();guardarPerfil('Prefijo aplicado a tu sub-bot ✅')};$('chips').appendChild(b)});
 function pintarPerfil(){['pfoto','pa'].forEach(function(id){var e=$(id);if(PF.foto){e.style.backgroundImage='url('+PF.foto+')';e.textContent=''}else{e.style.backgroundImage='';e.textContent='🐥'}});
 document.querySelectorAll('#chips button').forEach(function(b){b.classList.toggle('on',b.dataset.p===PF.pre)});$('cme').textContent=PF.pre+'menu'}
-function guardarPerfil(ok){if(S.vinc===false){$('pm').textContent='Primero vinculá tu sub-bot: pedí tu código arriba 🔑';return}$('pm').textContent='Aplicando a tu sub-bot…';
+function guardarPerfil(ok){if(S.vinc!==true){$('pm').textContent='Primero vinculá tu sub-bot: pedí tu código arriba 🔑';return}$('pm').textContent='Aplicando a tu sub-bot…';
 post('/api/perfil',{foto:PF.foto,prefijo:PF.pre}).then(function(r){$('pm').textContent=r&&r.error?r.error:ok}).catch(function(){$('pm').textContent='No pude guardar. Probá de nuevo.'})}
 $('pbtn').onclick=$('pfoto').onclick=function(){$('pfile').click()};
 $('pfile').onchange=function(){var f=this.files&&this.files[0];this.value='';if(!f)return;if(f.type.indexOf('image/')!==0){$('pm').textContent='Elegí una imagen.';return}
 var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var m=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,256,256);PF.foto=c.toDataURL('image/jpeg',.85);pintarPerfil();guardarPerfil('Foto aplicada a tu sub-bot ✅')};im.onerror=function(){$('pm').textContent='No pude leer esa imagen.'};im.src=rd.result};rd.onerror=function(){$('pm').textContent='No pude abrir el archivo.'};rd.readAsDataURL(f)};
 $('psv').onclick=function(){var v=$('pin').value.replace(/\s/g,'');if(!v){$('pm').textContent='Escribí un prefijo (1 a 3 caracteres).';return}PF.pre=v.slice(0,3);$('pin').value='';pintarPerfil();guardarPerfil('Prefijo aplicado a tu sub-bot ✅')};
-function pintarEstado(){$('sbst').textContent=S.vinc===false?'⚠️ Todavía no vinculaste tu sub-bot':'✅ Vinculado a tu WhatsApp';$('prs').textContent=S.premium?'💎 Premium activo':'Plan gratis';$('pbuy').style.display=S.premium?'none':''}
-function cargarPerfil(){api('/api/perfil').then(function(r){if(!r)return;if(r.foto)PF.foto=r.foto;if(r.prefijo)PF.pre=r.prefijo;S.premium=!!r.premium;S.vinc=r.vinculado!==false;pintarPerfil();pintarEstado()}).catch(function(){$('sbst').textContent='No pude cargar tu sub-bot'})}
+function pintarEstado(){$('sbst').textContent=S.vinc!==true?'⚠️ Todavía no vinculaste tu sub-bot':'✅ Vinculado a tu WhatsApp';$('prs').textContent=S.premium?'💎 Premium activo':'Plan gratis';$('pbuy').style.display=S.premium?'none':''}
+function cargarPerfil(){api('/api/perfil').then(function(r){if(!r)return;if(r.foto)PF.foto=r.foto;if(r.prefijo)PF.pre=r.prefijo;S.premium=!!r.premium;S.vinc=r.vinculado===true;pintarPerfil();pintarEstado()}).catch(function(){$('sbst').textContent='No pude cargar tu sub-bot'})}
 $('prb').textContent=PREM.join('\n');
 $('pbuy').onclick=function(){wa('Hola! Quiero comprar premium para mi sub-bot'+(S.nombre?' (usuario: '+S.nombre+')':''))};
 $('bsup').onclick=function(){wa('Hola! Necesito ayuda con mi sub-bot'+(S.nombre?' (usuario: '+S.nombre+')':''))};
@@ -546,7 +546,7 @@ $('coinb').onclick=function(){irA('tienda')};
 <script>
 /* ===== el sitio revisa si el sub-bot está vinculado al número ===== */
 function tiendaOn(){return document.querySelector('.pg[data-p=tienda]').classList.contains('on')}
-function chequearVinc(){if(!S.ok||document.hidden)return;api('/api/perfil').then(function(r){if(!r||r.vinculado===undefined)return;var antes=S.vinc;S.vinc=r.vinculado!==false;pintarEstado();
+function chequearVinc(){if(!S.ok||document.hidden)return;api('/api/perfil').then(function(r){if(!r||r.vinculado===undefined)return;var antes=S.vinc;S.vinc=r.vinculado===true;pintarEstado();
 if(antes!==S.vinc){if(tiendaOn())pintarTienda();if(S.vinc&&antes===false){particulas('🔗',4,{x:innerWidth/2,y:innerHeight/3});try{say('¡Tu sub-bot está conectado! Ya podés comprar 🛒')}catch(e){}}}}).catch(function(){})}
 setInterval(chequearVinc,8000);document.addEventListener('visibilitychange',chequearVinc);
 setInterval(function(){if(!tiendaOn())return;if(SEMV!==semana())pintarTienda();else if($('wk'))$('wk').textContent='🗓️ La tienda cambia cada semana · nueva en '+cuenta()},30000);
@@ -555,11 +555,13 @@ setInterval(function(){if(!tiendaOn())return;if(SEMV!==semana())pintarTienda();e
 /* ===== PANEL DE REX + REGALOS =====
    OJO: esto solo muestra/oculta cosas. La seguridad real la hace el SERVIDOR (ver /api/admin/*). */
 var ADMIN='rex659270@gmail.com',AD={sel:null,item:null},GQ=[];
-function chkAdmin(){cargarFb().then(function(fb){var u=fb.auth().currentUser;if(!u||(u.email||'').toLowerCase()!==ADMIN||!u.emailVerified||!u.providerData.some(function(p){return p.providerId==='google.com'}))return;S.admin=true;
+function chkAdmin(){cargarFb().then(function(fb){var u=fb.auth().currentUser;var d=document.getElementById('quien');if(!d){d=el('div','msg','');d.id='quien';$('ot').appendChild(d)}
+d.textContent=u?'👤 Cuenta: '+(u.email||'sin correo')+' · '+u.providerData.map(function(p){return p.providerId}).join(', ')+' · verificado: '+(u.emailVerified?'sí':'no'):'👤 Sin sesión';
+if(!u||(u.email||'').toLowerCase()!==ADMIN||!u.emailVerified||!u.providerData.some(function(p){return p.providerId==='google.com'}))return;S.admin=true;
 if(!document.querySelector('.mi[data-p=panel]')){var b=el('button','mi','👑  Panel');b.dataset.p='panel';b.style.setProperty('--i',9);b.onclick=function(){irA('panel')};$('dri').appendChild(b)}}).catch(function(){})}
 function pintarPanel(){var p=$('pan');p.innerHTML='';if(!S.admin){p.appendChild(el('div','msg','No autorizado.'));return}
 if(!AD.sel){p.appendChild(el('div','msg','Elegí a quién regalarle (usuarios que iniciaron sesión):'));var q=document.createElement('input');q.placeholder='🔎 Buscar por nombre o gmail';p.appendChild(q);var FL='todos',fb=el('div','tabs','');[['todos','Todos'],['bot','🤖 Con sub-bot'],['ses','👤 Solo sesión']].forEach(function(c){var b=el('button',c[0]==='todos'?'s on':'s',c[1]);b.onclick=function(){FL=c[0];fb.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b)});lista()};fb.appendChild(b)});p.appendChild(fb);var m=el('div','msg','Cargando…'),lst=el('div','','');p.appendChild(m);p.appendChild(lst);var U=[];
-function lista(){lst.innerHTML='';var f=q.value.trim().toLowerCase(),a=U.filter(function(x){var v=!!x.vinculado;return(FL==='todos'||(FL==='bot')===v)&&((x.nombre||'')+' '+x.email).toLowerCase().indexOf(f)>-1}).sort(function(x,y){return(!!y.vinculado)-(!!x.vinculado)});m.textContent=a.length?a.length+' usuario(s)':'No hay usuarios.';a.forEach(function(x){var v=!!x.vinculado,b=el('button','mi',(v?'🤖 SUB-BOT  ':'👤  ')+(x.nombre||'Sin nombre')+' · '+x.email);b.onclick=function(){AD.sel=x;AD.item=null;pintarPanel()};lst.appendChild(b)})}
+function lista(){lst.innerHTML='';var f=q.value.trim().toLowerCase(),a=U.filter(function(x){var v=!!x.vinculado&&!/SIN CONEXI|SIN TERMINAR/.test(x.nombre||'');return(FL==='todos'||(FL==='bot')===v)&&((x.nombre||'')+' '+x.email).toLowerCase().indexOf(f)>-1}).sort(function(x,y){return(!!y.vinculado)-(!!x.vinculado)});m.textContent=a.length?a.length+' usuario(s)':'No hay usuarios.';a.forEach(function(x){var v=!!x.vinculado&&!/SIN CONEXI|SIN TERMINAR/.test(x.nombre||''),b=el('button','mi',(v?'🤖 SUB-BOT  ':'👤  ')+(x.nombre||'Sin nombre')+' · '+x.email);b.onclick=function(){AD.sel=x;AD.item=null;pintarPanel()};lst.appendChild(b)})}
 q.oninput=lista;
 api('/api/admin/usuarios').then(function(r){if(r&&r.error){m.textContent=r.error;return}U=(r&&r.usuarios)||[];lista()}).catch(function(){m.textContent='No pude conectar con el servidor.'});return}
 var s=AD.sel,inf=false,st=el('div','msg',''),det=el('div','wa','');det.style.display='none';
