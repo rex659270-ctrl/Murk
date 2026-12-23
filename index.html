@@ -216,7 +216,7 @@ input,button{border-radius:11px}
 <main>
 <h1>MURK PASSWORD</h1><p class="sub">Vinculá tu sub-bot, mirá el tutorial y creá tu menú.</p>
 <section class="pg on" data-p="vinc"><h2>🔑 Código de vinculación</h2><input id="num" inputmode="numeric" placeholder="Tu número con código de país, ej: 549XXXXXXXXXX">
-<button id="bc" data-say="Esto pide tu código para vincular tu sub-bot. Escribí tu número con código de país y después ponelo en WhatsApp, en Dispositivos vinculados.">Pedir código</button><div class="code" id="code"></div><div class="msg" id="mc"></div></section>
+<button id="bc" disabled data-say="Esto pide tu código para vincular tu sub-bot. Escribí tu número con código de país y después ponelo en WhatsApp, en Dispositivos vinculados.">🔒 Pedir código</button><div class="code" id="code"></div><div class="msg" id="mc"></div><div class="msg" id="boff">⏳ Revisando si el bot está prendido…</div></section>
 <section id="sb" class="pg" data-p="bot"><h2>🤖 Tu sub-bot</h2>
 <div id="pv"><div id="pfoto" data-say="Tocá acá para elegir la foto de tu sub-bot desde tu galería.">🐥</div><div><div class="pn">Tu sub-bot</div><div class="pb" id="sbst">Cargando…</div></div></div>
 <div class="msg">📲 Todo lo que cambies acá se aplica a TU sub-bot en WhatsApp.</div>
@@ -321,7 +321,7 @@ if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
 $('ovt').textContent='Conectando…';
 if(!FIREBASE_CONFIG){login('demo');return}
 cargarFb().then(function(fb){var p=prov==='google'?new fb.auth.GoogleAuthProvider():new fb.auth.GithubAuthProvider();return fb.auth().signInWithPopup(p)})
-.then(function(r){return r.user.getIdToken().then(function(t){return api('/api/login',{credential:t,proveedor:prov}).then(function(j){if(r.user.displayName)j.nombre=r.user.displayName;if(j.token){listo(j);dentro()}else{lockLb(false);$('ovt').textContent=j.error||'No pude iniciar sesión.'}})})})
+.then(function(r){return r.user.getIdToken().then(function(t){return api('/api/login',{credential:t,proveedor:prov}).then(function(j){if(r.user.displayName)j.nombre=r.user.displayName;if(j.token){listo(j);dentro()}else{lockLb(false);$('ovt').textContent=j.error||'No pude iniciar sesión.'}},function(){lockLb(false);entrarSinBot(r.user)})})})
 .catch(function(e){lockLb(false);var c=e&&e.code||'';if(c==='auth/web-storage-unsupported'){avisoNav();return}var m={'auth/network-request-failed':'Sin conexión. Revisá tu internet.','auth/operation-not-allowed':'Ese método todavía no está activado.','auth/popup-closed-by-user':'Cerraste la ventana. Probá de nuevo.','auth/cancelled-popup-request':'Probá de nuevo.','auth/popup-blocked':'Tu navegador bloqueó la ventana emergente. Permitila y probá de nuevo.','auth/unauthorized-domain':'Este dominio no está autorizado en Firebase.','auth/account-exists-with-different-credential':'Ya tenés una cuenta con ese mail usando otro método. Probá con el otro.'};$('ovt').textContent=m[c]||(!c?'El servidor no responde. Probá en un ratito.':'No se pudo iniciar sesión'+(c?' ('+c+')':'')+'.')})}
 function showLogin(){document.body.classList.add('lock');$('ov').style.display='flex';$('go').style.display='none';$('ovt').textContent='Iniciá sesión para entrar.';
 var g=$('gbtn');if(g.children.length)return;
@@ -334,7 +334,7 @@ fetch('/api/info').then(function(r){return r.json()}).then(function(i){S.creador
 if(!FIREBASE_CONFIG){fin();return}
 cargarFb().then(function(fb){var hecho=false;fb.auth().onAuthStateChanged(function(u){if(hecho)return;hecho=true;
 if(!u){S.token='';ls('mt','');fin();return}
-u.getIdToken().then(function(t){return api('/api/login',{credential:t,proveedor:'firebase'})}).then(function(j){if(j&&j.token){if(u.displayName)j.nombre=u.displayName;listo(j);dentro()}else fin(j&&j.error)}).catch(function(){fin('El servidor no responde. Probá de nuevo en un ratito.')})})}).catch(function(){fbP=null;fin('No pude conectar con el inicio de sesión. Revisá tu conexión.')})}
+u.getIdToken().then(function(t){return api('/api/login',{credential:t,proveedor:'firebase'})}).then(function(j){if(j&&j.token){if(u.displayName)j.nombre=u.displayName;listo(j);dentro()}else fin(j&&j.error)}).catch(function(){entrarSinBot(u)})})}).catch(function(){fbP=null;fin('No pude conectar con el inicio de sesión. Revisá tu conexión.')})}
 /* SONIDO: un blip por cada letra */
 var ac=null,muted=false;
 ['click','touchend','keydown'].forEach(function(ev){document.addEventListener(ev,function(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}},true)});
@@ -426,7 +426,7 @@ document.addEventListener('pointerdown',function(){if(S.ok&&P.shy&&$('ov').style
 P.x=20;P.y=floor();P.next=Date.now()+99999;tick();arrancar();
 /* PAGINA */
 $('bc').onclick=function(){var b=$('bc');b.disabled=true;$('code').textContent='';$('mc').textContent='Generando… puede tardar unos segundos.';
-post('/api/code',{number:$('num').value}).then(function(r){if(r.code){$('code').textContent=r.code;$('mc').textContent='En WhatsApp: Dispositivos vinculados > Vincular con el número de teléfono, y poné este código.'}else $('mc').textContent=r.error||'Error'}).catch(function(){$('mc').textContent='No pude conectar con el bot.'}).then(function(){b.disabled=false})};
+post('/api/code',{number:$('num').value}).then(function(r){if(r.code){$('code').textContent=r.code;$('mc').textContent='En WhatsApp: Dispositivos vinculados > Vincular con el número de teléfono, y poné este código.'}else $('mc').textContent=r.error||'Error'}).catch(function(){$('mc').textContent='No pude conectar con el bot.'}).then(function(){b.disabled=false;chequearBot()})};
 /* PERFIL DEL SUB-BOT: foto de galería (codificada en base64) y prefijo */
 var PF={foto:'',pre:'!'},LM=null,OWNER='5491126753675',PREM=['🎨 Menús con IA sin límite','🤖 Más sub-bots vinculados','⭐ Comandos exclusivos','🛟 Soporte prioritario'];
 function wa(t){window.open('https://wa.me/'+OWNER+'?text='+encodeURIComponent(t),'_blank')}
@@ -602,5 +602,18 @@ rs.appendChild(el('div','ri',co?'🪙':it.ic));
 if(co)rs.appendChild(el('div','rn','Murcoins recibidos: '+g.cantidad));else{rs.appendChild(el('div','rn',it.nom));rs.appendChild(el('div','msg',g.infinito?'♾️ Para siempre':g.dias+(g.dias===1?' día':' días')))}
 if(r.coins!==undefined)setCoins(r.coins);particulas('🎉',5,{x:innerWidth/2,y:innerHeight/2});
 var ok=el('button','','Genial');var listoR=false,cerrarR=function(){if(listoR)return;listoR=true;sigRegalo();if(!GQ.length)buscarRegalos()};ok.onclick=cerrarR;rs.appendChild(ok);setTimeout(cerrarR,7000)}).catch(function(){ab=false;h.textContent='No pude conectar. Probá de nuevo.'})};setTimeout(function(){if(bx.isConnected&&!ab)bx.onclick()},1500)}
+</script>
+<script>
+/* ===== candado si el bot está apagado ===== */
+var BOT_ON=false,revisando=false,entrando=false;
+function entrarSinBot(u){S.token='';S.off=true;S.ok=true;S.first=false;S.nombre=(u&&u.displayName)||'';$('gbtn').innerHTML='';$('sbst').textContent='🔒 Bot apagado';dentro()}
+function pintarCandado(on){BOT_ON=on;var b=$('bc');b.disabled=!on;b.textContent=on?'Pedir código':'🔒 Pedir código';
+$('boff').textContent=on?'':'🔴 El bot ahora mismo no está prendido. Esperá a que esté conectado ⏳'}
+function reconectar(){if(!S.off||entrando)return;entrando=true;cargarFb().then(function(fb){var u=fb.auth().currentUser;if(!u)return;
+return u.getIdToken().then(function(t){return api('/api/login',{credential:t,proveedor:'firebase'})}).then(function(j){if(j&&j.token){S.off=false;if(u.displayName)j.nombre=u.displayName;listo(j);chkAdmin()}})}).catch(function(){}).then(function(){entrando=false})}
+function chequearBot(){if(revisando||document.hidden)return;revisando=true;
+var c=window.AbortController?new AbortController():null,t=setTimeout(function(){if(c)c.abort()},7000);
+fetch('/api/info',{cache:'no-store',signal:c?c.signal:undefined}).then(function(r){if(!r.json)throw 0;if(r.ok===false)throw 0;return r.json()}).then(function(i){var on=!!i&&i.conectado!==false;pintarCandado(on);if(on)reconectar()}).catch(function(){pintarCandado(false)}).then(function(){clearTimeout(t);revisando=false})}
+chequearBot();setInterval(chequearBot,5000);document.addEventListener('visibilitychange',chequearBot);
 </script>
 </body></html>
